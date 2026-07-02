@@ -74,7 +74,7 @@ test('read tool with high context pressure gets aggressive head-only trim', () =
 
 test('read tool whose file alone exceeds 50% of the window also triggers aggressive trim', () => {
   // Use a small window so a moderately large file alone exceeds 50%.
-  const content = 'Z'.repeat(20000); // ~5000 tokens
+  const content = 'Z'.repeat(20000); // ~5000 tokens, single line
   const out = applyReadGuard({
     toolName: READ_TOOL,
     content,
@@ -85,6 +85,34 @@ test('read tool whose file alone exceeds 50% of the window also triggers aggress
   });
   assert.equal(out.trimmed, true);
   assert.equal(out.reason, 'context-pressure');
+  // This content is a single line, so line-count slicing alone cannot
+  // shrink it — the output must still be bounded by the byte cap.
+  assert.ok(out.content.length <= 8000 + 500, `output should be capped, got ${out.content.length} chars`);
+});
+
+test('single-line file far larger than the window is still capped (minified JSON regression)', () => {
+  // Regression test: a real-world minified JSON file (e.g. an IPTV channel
+  // list) can be tens of megabytes on exactly one line. `lines.slice(0, 30)`
+  // on a 1-line array returns that whole line untouched, so line-count
+  // trimming alone lets the entire file through. Reproduced with the
+  // real bug: a 19.8MB single-line streams.json blew a request out to
+  // 8.4M tokens and hard-failed every subsequent turn in the session.
+  const content = '[' + 'x'.repeat(4_000_000) + ']'; // 1 line, ~4MB
+  const out = applyReadGuard({
+    toolName: READ_TOOL,
+    content,
+    history: [],
+    config: { context: { detected_window: 100000, max_budget_pct: 70 } },
+    fixedCap: 8000,
+    headLines: 30,
+  });
+  assert.equal(out.trimmed, true);
+  assert.equal(out.reason, 'context-pressure');
+  assert.ok(
+    out.content.length < 10000,
+    `expected output well under 10k chars, got ${out.content.length} (input was ${content.length})`,
+  );
+  assert.match(out.content, /chars omitted from it/);
 });
 
 test('estimateHistoryTokens accounts for content + tool_calls arguments', () => {

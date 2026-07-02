@@ -103,15 +103,28 @@ function applyReadGuard({ toolName, content, history, config, fixedCap, headLine
 
   if (aggressive) {
     const lines = content.split('\n');
-    const head = lines.slice(0, heads).join('\n');
-    const omitted = Math.max(0, lines.length - heads);
+    let head = lines.slice(0, heads).join('\n');
+    const omittedLines = Math.max(0, lines.length - heads);
+
+    // Line-count slicing alone gives zero protection when a file has very
+    // few lines but each line is enormous (e.g. minified JSON/JS bundles).
+    // `lines.slice(0, heads)` on a 1-line file just returns that whole
+    // line untouched, silently defeating the guard. Enforce a hard byte
+    // cap on the head regardless of how many lines fit within it.
+    let omittedChars = 0;
+    if (head.length > cap) {
+      omittedChars = head.length - cap;
+      head = head.slice(0, cap);
+    }
+
     const directive = [
       '',
       `... [READ-GUARD] showing first ${heads} lines (file is ${lines.length} lines, ${content.length} chars).`,
       'Context budget is tight. Do NOT re-read this file in full —',
       'use search/find_files to locate the area you need, then read a',
       'specific [start_line, end_line] range with read_file.',
-      omitted > 0 ? `(${omitted} lines omitted)` : '',
+      omittedLines > 0 ? `(${omittedLines} lines omitted)` : '',
+      omittedChars > 0 ? `(this line is ${content.length} chars long; ${omittedChars} more chars omitted from it)` : '',
     ].filter(Boolean).join('\n');
     return {
       trimmed: true,
