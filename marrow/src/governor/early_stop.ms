@@ -17,7 +17,7 @@ import { EventBus } from "../core/event_bus"
 
 pub struct EarlyStopConfig {
   repetitionThreshold: Int       // how many times a sequence repeats before stop (default: 3)
-  repetitionWindowChars: Int     // character window to check for repeats (default: 200)
+  repetitionWindowChars: Int     // character window to check for repeats (default: 400)
   maxPatchFailures: Int          // consecutive patch failures before file rewrite (default: 4)
   maxResponseTokens: Int         // hard cap on response length (default: model.max_output)
   enableGreetingDetection: Bool  // detect mid-task greetings (default: true)
@@ -33,7 +33,7 @@ pub impl EarlyStopDetector {
   pub fn new(config: EarlyStopConfig?): EarlyStopDetector {
     let c = config ?? EarlyStopConfig {
       repetitionThreshold: 3,
-      repetitionWindowChars: 200,
+      repetitionWindowChars: 400,
       maxPatchFailures: 4,
       maxResponseTokens: 8192,
       enableGreetingDetection: true,

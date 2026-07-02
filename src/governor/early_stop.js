@@ -5,7 +5,14 @@
 class EarlyStopDetector {
   constructor(config = {}) {
     this.repetitionThreshold = config.repetitionThreshold || 3;
-    this.repetitionWindowChars = config.repetitionWindowChars || 200;
+    // Must be large enough that every windowSize checked in checkRepetition()
+    // (50/80/120) can pass its own `tail.length >= windowSize * threshold`
+    // gate — otherwise larger window sizes are silently unreachable dead
+    // code. 400 gives headroom above the worst case (120 * 3 = 360) and
+    // reliably catches multi-phrase repetition cycles up to ~130 chars
+    // (e.g. alternating "Actually, I'll try X." / "Wait, I'll try X."
+    // loops), which the previous default of 200 could never detect.
+    this.repetitionWindowChars = config.repetitionWindowChars || 400;
     this.maxPatchFailures = config.maxPatchFailures || 4;
     this.maxResponseTokens = config.maxResponseTokens || 8192;
     this.enableGreetingDetection = config.enableGreetingDetection !== false;
