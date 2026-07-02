@@ -166,16 +166,23 @@ function recordEvidence(memoryStore, trace, options = {}) {
   try {
     // budget-aware-mcp signature: remember({ type, title, content, tags, files, symbols })
     // Local fallback memory.js signature: remember(type, title, content, opts)
-    // We try the object form first; on TypeError fall back to positional.
+    //
+    // Calling the wrong shape does NOT throw in JS — passing a single
+    // object where (type, title, content) are expected just leaves
+    // title/content as undefined, it never raises. A try/catch around
+    // the call can never detect that mismatch, so it silently wrote
+    // corrupted records (type = the whole object, title/content =
+    // undefined) that later crashed on first read (title.toLowerCase()
+    // in loadForTask). Detect the signature from the function's actual
+    // arity instead — same check executor.js already uses correctly.
     let result;
-    try {
-      result = memoryStore.remember(summary);
-    } catch (e) {
-      // Positional fallback
+    if (memoryStore.remember.length >= 3) {
       result = memoryStore.remember(summary.type, summary.title, summary.content, {
         tags: summary.tags,
         files: summary.files,
       });
+    } else {
+      result = memoryStore.remember(summary);
     }
     return result;
   } catch {

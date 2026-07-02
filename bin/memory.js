@@ -110,6 +110,11 @@ class MemoryStore {
     const scored = [];
 
     for (const obj of this.objects.values()) {
+      // Tolerate malformed records written before the remember() signature
+      // fix (title/content undefined, type holding a whole object) rather
+      // than crashing the whole process on one bad entry.
+      if (typeof obj.title !== 'string' || typeof obj.content !== 'string') continue;
+
       let score = 0;
       const text = `${obj.title} ${obj.content} ${obj.tags.join(' ')}`.toLowerCase();
 
